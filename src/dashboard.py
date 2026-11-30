@@ -42,7 +42,6 @@ def reset_filters():
 
 
 def render_dashboard():
-    st.caption("TRANSPORTATION · PUBLIC SAFETY")
     st.title("San Diego Traffic Analytics")
 
     st.write(
