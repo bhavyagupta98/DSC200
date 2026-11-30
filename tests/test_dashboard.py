@@ -14,13 +14,16 @@ class FakeSidebar:
     def subheader(self, _label):
         pass
 
+    def button(self, _label, **_kwargs):
+        return False
+
     def slider(self, _label, *, value, **_kwargs):
         return value
 
-    def checkbox(self, _label, *, value):
+    def checkbox(self, _label, *, value, **_kwargs):
         return value
 
-    def selectbox(self, _label, *, options):
+    def selectbox(self, _label, *, options, **_kwargs):
         return options[0]
 
 
@@ -34,6 +37,9 @@ class FakeStreamlit:
         pass
 
     def write(self, _text):
+        pass
+
+    def caption(self, _text):
         pass
 
     def warning(self, text):
@@ -55,7 +61,7 @@ def test_dashboard_warns_and_stops_when_no_collisions_match(monkeypatch):
     monkeypatch.setattr(
         dashboard,
         "filter_options",
-        lambda: {"location": [], "pcf": []},
+        lambda: {"location": [], "pcf": [], "weather": []},
     )
 
     def empty_summary(filters):
@@ -72,7 +78,7 @@ def test_dashboard_warns_and_stops_when_no_collisions_match(monkeypatch):
     monkeypatch.setattr(dashboard, "summary_statistics", empty_summary)
     monkeypatch.setattr(dashboard, "temporal_trends", unexpected_analytics_call)
     monkeypatch.setattr(dashboard, "severity_distribution", unexpected_analytics_call)
-    monkeypatch.setattr(dashboard, "geographic_hotspots", unexpected_analytics_call)
+    monkeypatch.setattr(dashboard, "dashboard_hotspots", unexpected_analytics_call)
 
     with pytest.raises(DashboardStopped):
         dashboard.render_dashboard()
