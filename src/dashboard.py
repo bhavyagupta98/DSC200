@@ -7,8 +7,9 @@ import matplotlib.pyplot as plt
 import pydeck as pdk
 
 from src.analytics import (
+    aggregate_collisions,
     filter_options,
-    geographic_hotspots,
+    dashboard_hotspots,
     severity_distribution,
     summary_statistics,
     temporal_trends,
@@ -34,18 +35,20 @@ def reset_filters():
         "not_stated",
         "region",
         "pcf",
+        "weather",
         "hotspot_day",
     ]:
         st.session_state.pop(key, None)
 
 
 def render_dashboard():
-    st.caption("TRANSPORTATION · PUBLIC SAFETY")
     st.title("San Diego Traffic Analytics")
+
     st.write(
         "Explore historical collision patterns, geographic hotspots, "
         "and traffic safety trends across San Diego County."
     )
+
     st.caption("Data source: SANDAG | 2014–2023")
 
     # Sidebar filters
@@ -103,6 +106,15 @@ def render_dashboard():
         key="pcf",
     )
 
+    st.sidebar.subheader("Weather Conditions")
+
+    selected_weather = st.sidebar.selectbox(
+        "Select weather condition",
+        options=["All Conditions"] + options["weather"],
+        key="weather",
+    )
+
+    # Build filters
     filters = {
         "start_year": year_range[0],
         "end_year": year_range[1],
@@ -123,18 +135,8 @@ def render_dashboard():
     if selected_pcf != "All Factors":
         filters["pcf"] = [selected_pcf]
 
-    # Display active filters
-    with st.expander("Active Filters", expanded=True):
-        st.write(
-            f"**Years:** {year_range[0]}–{year_range[1]} | "
-            f"**Locality:** {selected_region}"
-        )
-
-        st.write(
-            f"**Road types:** "
-            f"{', '.join(filters['highway_type']) or 'None'} | "
-            f"**Collision factor:** {selected_pcf}"
-        )
+    if selected_weather != "All Conditions":
+        filters["weather"] = [selected_weather]
 
     # Validate selected filters
     if not filters["highway_type"]:
@@ -146,7 +148,7 @@ def render_dashboard():
     if summary["total_collisions"] == 0:
         st.warning(
             "There are no documented collisions with this set of filters. "
-            "To resolve this, input a different combination in the sidebar."
+            "Please select a different combination in the sidebar."
         )
         st.stop()
 
@@ -174,11 +176,12 @@ def render_dashboard():
     st.divider()
 
     # Dashboard tabs
-    hotspots, overview, trends, severity = st.tabs([
+    hotspots, overview, trends, severity, weather = st.tabs([
         "Geographic Hotspots",
         "Overview",
         "Temporal Trends",
         "Collision Severity",
+        "Weather Analysis",
     ])
 
     # TAB 1: Geographic Hotspots
@@ -199,7 +202,8 @@ def render_dashboard():
         st.caption(
             f"Map filters: {selected_region} · "
             f"{selected_day} · "
-            f"{year_range[0]}–{year_range[1]}"
+            f"{year_range[0]}–{year_range[1]} · "
+            f"{selected_weather}"
         )
 
         # Increase geographic precision for individual cities
@@ -207,8 +211,9 @@ def render_dashboard():
             0.01 if selected_region == "All Cities" else 0.002
         )
 
+        # Dashboard-specific hotspot analysis
         hotspot_df = pd.DataFrame(
-            geographic_hotspots(
+            dashboard_hotspots(
                 filters=hotspot_filters,
                 grid_size=grid_size,
                 limit=100,
@@ -216,18 +221,16 @@ def render_dashboard():
         )
 
         if not hotspot_df.empty:
+
+            # Use average actual collision coordinates
             map_df = hotspot_df.rename(
                 columns={
-                    "latitude_cell": "lat",
-                    "longitude_cell": "lon",
+                    "latitude": "lat",
+                    "longitude": "lon",
                 }
             ).copy()
 
-            # Center markers within their geographic grid cells
-            map_df["lat"] += grid_size / 2
-            map_df["lon"] += grid_size / 2
-
-            # Calculate marker radius before passing data to PyDeck
+            # Calculate marker radius in Python
             map_df["radius"] = (
                 map_df["collision_count"] ** 0.5 * 12
             )
@@ -253,7 +256,7 @@ def render_dashboard():
                 pitch=0,
             )
 
-            # Interactive map with hover tooltips
+            # Interactive map with road names and hover tooltips
             deck = pdk.Deck(
                 layers=[layer],
                 initial_view_state=view,
@@ -263,9 +266,11 @@ def render_dashboard():
                 ),
                 tooltip={
                     "text": (
-                        "Collisions: {collision_count}\n"
-                        "Fatalities: {total_fatalities}\n"
-                        "Injuries: {total_injuries}"
+                        "Primary Road: {primary_road}\n"
+                        "Secondary Road: {secondary_road}\n"
+                        "Area Collisions: {collision_count}\n"
+                        "Area Fatalities: {total_fatalities}\n"
+                        "Area Injuries: {total_injuries}"
                     )
                 },
             )
@@ -277,15 +282,62 @@ def render_dashboard():
             )
 
             st.caption(
-                "Hover over a marker to view collision and casualty counts. "
+                "Hover over a marker to view representative road names, "
+                "collision counts, fatalities, and injuries. "
                 "Larger markers represent more collisions."
             )
 
             st.subheader("Top 10 Collision Hotspots")
 
+            top_hotspots = hotspot_df.head(10).copy()
+
+            top_hotspots.insert(
+                0,
+                "Rank",
+                range(1, len(top_hotspots) + 1),
+            )
+
+            top_hotspots = top_hotspots.rename(columns={
+                "primary_road": "Primary Road",
+                "secondary_road": "Secondary Road",
+                "collision_count": "Collisions",
+                "total_fatalities": "Fatalities",
+                "total_injuries": "Injuries",
+            })
+
+            top_hotspots = top_hotspots[
+                [
+                    "Rank",
+                    "Primary Road",
+                    "Secondary Road",
+                    "Collisions",
+                    "Fatalities",
+                    "Injuries",
+                ]
+            ]
+
             st.dataframe(
-                hotspot_df.head(10),
+                top_hotspots,
                 hide_index=True,
+                use_container_width=True,
+                column_config={
+                    "Collisions": st.column_config.NumberColumn(
+                        format="localized"
+                    ),
+                    "Fatalities": st.column_config.NumberColumn(
+                        format="localized"
+                    ),
+                    "Injuries": st.column_config.NumberColumn(
+                        format="localized"
+                    ),
+                },
+            )
+
+            st.caption(
+                "Road names represent the most frequently recorded "
+                "road pair within each hotspot. Collision, fatality, "
+                "and injury counts represent the entire geographic area, "
+                "not only the listed roads."
             )
 
         else:
@@ -296,8 +348,8 @@ def render_dashboard():
         st.caption(
             "Hotspots represent historical collision counts, "
             "not traffic-adjusted accident risk. "
-            "Markers represent grid-cell centers, "
-            "not exact collision locations."
+            "Markers represent average collision coordinates "
+            "within each geographic area, not exact collision locations."
         )
 
     # TAB 2: Overview
@@ -309,9 +361,17 @@ def render_dashboard():
         )
 
         if not yearly_df.empty:
+            yearly_df = yearly_df.rename(columns={
+                "year": "Year",
+                "collision_count": "Collisions",
+            })
+
             st.line_chart(
-                yearly_df.set_index("year")["collision_count"]
+                yearly_df.set_index("Year")["Collisions"]
             )
+
+        else:
+            st.info("No yearly data matches the selected filters.")
 
         st.header("Collision Trends by Month")
 
@@ -320,17 +380,25 @@ def render_dashboard():
         )
 
         if not monthly_df.empty:
+            monthly_df = monthly_df.rename(columns={
+                "month": "Month",
+                "collision_count": "Collisions",
+            })
+
             st.bar_chart(
-                monthly_df.set_index("month")["collision_count"]
+                monthly_df.set_index("Month")["Collisions"]
             )
+
+        else:
+            st.info("No monthly data matches the selected filters.")
 
     # TAB 3: Temporal Trends
     with trends:
         st.header("Collisions by Hour")
 
         st.write(
-            "Labels are chronological, such that 0 corresponds to 12 A.M. "
-            "and 23 corresponds to 11 P.M."
+            "Hours are displayed in 24-hour format. "
+            "0 corresponds to midnight and 23 corresponds to 11 PM."
         )
 
         hourly_df = pd.DataFrame(
@@ -338,9 +406,17 @@ def render_dashboard():
         )
 
         if not hourly_df.empty:
+            hourly_df = hourly_df.rename(columns={
+                "hour": "Hour",
+                "collision_count": "Collisions",
+            })
+
             st.bar_chart(
-                hourly_df.set_index("hour")["collision_count"]
+                hourly_df.set_index("Hour")["Collisions"]
             )
+
+        else:
+            st.info("No hourly data matches the selected filters.")
 
         st.header("Collisions by Day of the Week")
 
@@ -354,14 +430,23 @@ def render_dashboard():
                 fill_value=0,
             )
 
-            st.bar_chart(weekday_df["collision_count"])
+            weekday_df = weekday_df.rename(columns={
+                "collision_count": "Collisions",
+            })
+
+            weekday_df.index.name = "Day of the Week"
+
+            st.bar_chart(weekday_df["Collisions"])
+
+        else:
+            st.info("No weekday data matches the selected filters.")
 
         # Day-of-week and hour heatmap
         st.header("Collision Heatmap by Day and Hour")
 
         st.write(
-            "Darker colors indicate a higher number of historical "
-            "collisions during that day and hour."
+            "The heatmap displays the number of historical "
+            "collisions during each day and hour."
         )
 
         heatmap_data = pd.DataFrame(
@@ -416,13 +501,25 @@ def render_dashboard():
     with severity:
         st.header("Collision Severity")
 
+        st.write(
+            "Explore the distribution of collisions "
+            "across different severity levels."
+        )
+
         severity_df = pd.DataFrame(
             severity_distribution(filters)
         )
 
         if not severity_df.empty:
+            severity_df = severity_df.rename(columns={
+                "severity": "Severity",
+                "collision_count": "Collisions",
+                "total_fatalities": "Fatalities",
+                "total_injuries": "Injuries",
+            })
+
             st.bar_chart(
-                severity_df.set_index("severity")["collision_count"]
+                severity_df.set_index("Severity")["Collisions"]
             )
 
             st.subheader("Severity Breakdown")
@@ -430,7 +527,91 @@ def render_dashboard():
             st.dataframe(
                 severity_df,
                 hide_index=True,
+                use_container_width=True,
             )
+
+        else:
+            st.info("No severity data matches the selected filters.")
+
+    # TAB 5: Weather Analysis
+    with weather:
+        st.header("Collisions by Weather Condition")
+
+        st.write(
+            "Explore historical collision patterns across "
+            "different weather conditions."
+        )
+
+        weather_df = pd.DataFrame(
+            aggregate_collisions("weather", filters)
+        )
+
+        if not weather_df.empty:
+            weather_df = weather_df.sort_values(
+                "collision_count",
+                ascending=False,
+            )
+
+            weather_df = weather_df.rename(columns={
+                "weather": "Weather Condition",
+                "collision_count": "Collisions",
+                "total_fatalities": "Fatalities",
+                "total_injuries": "Injuries",
+            })
+
+            st.bar_chart(
+                weather_df.set_index("Weather Condition")["Collisions"]
+            )
+
+            # Weather casualty charts
+            weather_col1, weather_col2 = st.columns(2)
+
+            with weather_col1:
+                st.subheader("Fatalities by Weather")
+
+                st.bar_chart(
+                    weather_df.set_index(
+                        "Weather Condition"
+                    )["Fatalities"]
+                )
+
+            with weather_col2:
+                st.subheader("Injuries by Weather")
+
+                st.bar_chart(
+                    weather_df.set_index(
+                        "Weather Condition"
+                    )["Injuries"]
+                )
+
+            st.subheader("Weather Condition Breakdown")
+
+            st.dataframe(
+                weather_df,
+                hide_index=True,
+                use_container_width=True,
+                column_config={
+                    "Collisions": st.column_config.NumberColumn(
+                        format="localized"
+                    ),
+                    "Fatalities": st.column_config.NumberColumn(
+                        format="localized"
+                    ),
+                    "Injuries": st.column_config.NumberColumn(
+                        format="localized"
+                    ),
+                },
+            )
+
+        else:
+            st.info("No weather data matches the selected filters.")
+
+        st.caption(
+            "Collision counts reflect historical observations, "
+            "not the probability of a collision under each "
+            "weather condition. Weather exposure and traffic "
+            "volume are not accounted for."
+        )
 
 
 def chat_enabled():
@@ -464,6 +645,8 @@ if __name__ == "__main__":
                 ),
             ]
         )
+
         navigation.run()
+
     else:
         render_dashboard()
