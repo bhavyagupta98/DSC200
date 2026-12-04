@@ -1,12 +1,12 @@
 # How We Used AI Agents
 
-This contains 2 types of agnet logs which we captured explicitly. Qwen3 is part of the application's mcp server's LLM, while Codex was 1 of the coding agent that we were using to develop, review and test the project. 
+This contains 2 types of agent logs which we captured explicitly. Qwen3 is part of the application's mcp server's LLM, while Codex was 1 of the coding agent that we were using to develop, review and test the project. 
 
 ## Codex during development
 
-We used Codex as a coding and review assistant. The conevrstaion started by supplying the design and brainstroming with the agent after which the agent inspected the repository, suggested checks, made small code changes after approval and review from us and ran tests and benchmarks so that we could verify the results and any regressions.
+We used Codex as a coding and review assistant. The conversation started by supplying the design and brainstorming with the agent after which the agent inspected the repository, suggested checks, made small code changes after approval and review from us and ran tests and benchmarks so that we could verify the results and any regressions.
 
-One example was the latency budget. The intial proposed full-scale query budget was 10 ms. We felt that this we could optimise it a bit further and asked codex to change it to 7 ms budget, then investigate the likely bottleneck if the requirement failed. Codex changed only the budget checker and reran the 100-repetition benchmark. The test still passed, with a full-scale P95 of 6.366 ms. It then profiled the slowest case and found that the compound collision-type query was closest to the limit. Most of its time was spent in DuckDB's sequential scan, string filtering and aggregation. The final ranking was negligible.
+One example was the latency budget. We began with a 10 ms full-scale query budget, then tightened it to 7 ms and asked Codex to investigate the likely bottleneck if the stricter requirement failed. Codex changed only the budget checker and reran the 100-repetition benchmark. The test still passed, with a full-scale P95 of 6.366 ms. It then profiled the slowest case and found that the compound collision-type query was closest to the limit. Most of its time was spent in DuckDB's sequential scan, string filtering, and aggregation. The final ranking was negligible.
 
 The prompt, commands, patches, results, and profiling steps from this exchange are recorded in the sanitized Codex log, [`evaluation/agent2.log`](evaluation/agent2.log).
 

@@ -162,9 +162,8 @@ def write_report(results, output_path, filter_report, mcp_report):
             output.write("# Latency Budget Evaluation\n\n")
             output.write(f"**Overall result: {'PASS' if overall_pass else 'FAIL'}**\n\n")
             output.write(
-                "These are post-design operational thresholds for an interactive "
-                "local analytics application; they are not presented as "
-                "preregistered M2 targets. Measurements are read from the existing "
+                "The full-scale analytics-query P95 budget began at 10 ms and "
+                "was tightened to 7 ms. Measurements are read from the existing "
                 "benchmark artifacts without rerunning or changing those benchmarks.\n\n"
             )
             output.write("| Requirement | Budget | Measured | Status |\n")

@@ -2,7 +2,7 @@
 
 **Overall result: PASS**
 
-These are post-design operational thresholds for an interactive local analytics application; they are not presented as preregistered M2 targets. Measurements are read from the existing benchmark artifacts without rerunning or changing those benchmarks.
+The full-scale analytics-query P95 budget began at 10 ms and was tightened to 7 ms. Measurements are read from the existing benchmark artifacts without rerunning or changing those benchmarks.
 
 | Requirement | Budget | Measured | Status |
 |---|---:|---:|---:|
