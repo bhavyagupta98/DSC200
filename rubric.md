@@ -25,6 +25,7 @@ the repository.
 | Requirement | Repository evidence |
 |---|---|
 | Scaling with data size | [`evaluation/benchmark_filter_latency.py`](evaluation/benchmark_filter_latency.py) measures simple and compound analytics queries at 25%, 50%, 75%, and 100% of the data. Results: [`evaluation/filter_latency_summary.md`](evaluation/filter_latency_summary.md). Plot: [`evaluation/filter_latency_trends.png`](evaluation/filter_latency_trends.png). |
+| Realistic scale | The largest run uses all 239,588 collision records. MCP measurements use the full DuckDB database. |
 | Performance budgets | Budget comparison: [`evaluation/latency_budget_summary.md`](evaluation/latency_budget_summary.md). Direct and MCP measurements: [`evaluation/mcp_latency_summary.md`](evaluation/mcp_latency_summary.md). Full-data query P95: 6.366 ms against a 7 ms budget. MCP overhead P95: 2.176 ms against a 3 ms budget. |
 
 ## Code and repository
