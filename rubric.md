@@ -18,7 +18,7 @@ the repository.
 |---|---|
 | Tests run in CI | [`.github/workflows/tests.yml`](.github/workflows/tests.yml) runs pytest on pushes and pull requests. Local and Colab runners: [`mac_ci.sh`](mac_ci.sh), [`colab_ci.sh`](colab_ci.sh). |
 | Acceptance and edge-case tests | Pipeline tests: [`tests/test_collision_pipeline.py`](tests/test_collision_pipeline.py). Filters, analytics, and MCP tests: [`tests/test_backend.py`](tests/test_backend.py). Empty-result dashboard test: [`tests/test_dashboard.py`](tests/test_dashboard.py). Current result: 31 passing tests. |
-| Input-data checks | Exact schema, types, dates, times, missing values, coordinate and year ranges, casualty totals, and duplicate records are checked in [`collision_pipeline.py`](collision_pipeline.py). There are no joins because the pipeline uses one source table. |
+| Input-data checks | Exact schema, types, dates, times, missing values, coordinate and year ranges, casualty totals, and duplicate records are checked in [`collision_pipeline.py`](collision_pipeline.py) |
 
 ## Scaling
 
